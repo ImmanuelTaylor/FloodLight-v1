@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "myCOBled") (type "KiCad") (uri "${KIPRJMOD}/My_LED_Library.pretty/myCOBled.kicad_sym") (options "") (descr ""))
+)

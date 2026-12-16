@@ -92,15 +92,34 @@ void chargeControl() {
         break;
       }
 
-      // Buck: Vout = D x Vsolar
-      float dMax = (vbat + HEADROOM) / vsol * 255.0;
-      if (dMax > CHG_DUTY_MAX) dMax = CHG_DUTY_MAX;
+      // Output voltage we want: just above the battery, never above the limit
+      float vOut = vbat + HEADROOM;
+      if (vOut > CHG_V_LIMIT) vOut = CHG_V_LIMIT;
+
+      // Buck: D = Vout / Vsolar  (higher solar -> lower duty)
+      int dTarget = (int)(vOut / vsol * 255.0);
+      dTarget = constrain(dTarget, 0, CHG_DUTY_MAX);
 
       // Soft start from the zero-current duty of the known battery voltage
-      if (chgDuty <= 0) chgDuty = (int)(knownVbat / vsol * 255.0);
+      if (chgDuty <= 0) chgDuty = constrain((int)(knownVbat / vsol * 255.0), 0, dTarget);
 
-      if (vbat >= CHG_V_LIMIT)  chgDuty -= 2;        // 4.3 V limit while charging
-      else if (chgDuty < dMax)  chgDuty += 1;
+      if (chgDuty > dTarget)      chgDuty = dTarget;   // solar rose: cut duty immediately
+      else if (chgDuty < dTarget) chgDuty += 1;        // otherwise ramp up gently
 
-      if (chgDuty > (int)dMax) chgDuty = (int)dMax;
-      if (chgDuty
+      chgWrite(chgDuty);
+
+      // After 1 minute pause the MOSFET and read the real battery voltage
+      if (now - stateStart >= CHARGE_MS) chgEnter(CHG_CHECK);
+      break;
+    }
+
+    case CHG_DONE:
+      chgWrite(0);
+      if (now - lastRead >= IDLE_READ_MS) {
+        lastRead  = now;
+        knownVbat = readVoltage();
+        if (knownVbat <= BAT_RESTART) chgEnter(CHG_IDLE);
+      }
+      break;
+  }
+}

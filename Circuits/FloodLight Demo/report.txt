@@ -1,0 +1,1 @@
+Change symbol SW1 from 'myCOBled:Tact_Push' to 'myCOBled:Tact_Push': OK
